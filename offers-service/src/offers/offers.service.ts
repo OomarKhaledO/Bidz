@@ -195,6 +195,16 @@ export class OffersService {
   async markCompleted(id: string) {
     const doc = await this.model.findByIdAndUpdate(id, { status: 'completed' }, { new: true }).exec();
     if (!doc) throw new NotFoundException('Offer not found.');
+
+    // The item is sold, so every other pending offer on it can never be accepted. Close them and
+    // give the credits back, so nobody's credit stays stuck on a sold item.
+    const others = await this.model.find({ listingId: doc.listingId, status: 'pending' }).exec();
+    for (const other of others) {
+      const closed = await this.model.findOneAndUpdate({ _id: other.id, status: 'pending' }, { status: 'rejected' }).exec();
+      if (!closed) continue;
+      await this.balance('refund', other.buyerId, 'Item sold, stake returned: ' + other.listingTitle).catch(() => this.logger.warn('Refund failed for offer ' + other.id));
+      await this.notify(other.buyerId, 'Item sold: ' + other.listingTitle, 'Another buyer completed this deal. Your credit was returned.', '/balance');
+    }
     return toOffer(doc);
   }
 }

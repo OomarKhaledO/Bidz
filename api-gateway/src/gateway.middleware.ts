@@ -35,7 +35,10 @@ export function rateLimiter(limit: number) {
 // Refuses the internal service-to-service paths from outside.
 export function blockInternal(req: Request, res: Response, next: NextFunction) {
   const path = req.path;
-  if (INTERNAL_PATHS.some((p) => p.test(path))) return send(res, 404, 'Not found.');
+  if (INTERNAL_PATHS.some((p) => p.test(path))) {
+    res.locals.blocked = true; // the traffic reporter shows this to the admin
+    return send(res, 404, 'Not found.');
+  }
   next();
 }
 
@@ -48,7 +51,8 @@ export function requireToken(jwt: JwtService) {
     const parts = (req.headers.authorization ?? '').split(' ');
     if (parts.length !== 2 || parts[0] !== 'Bearer') return send(res, 401, 'Sign in first.');
     try {
-      await jwt.verifyAsync(parts[1]);
+      const payload = await jwt.verifyAsync<{ sub?: string }>(parts[1]);
+      res.locals.userId = payload.sub;
     } catch (error) {
       return send(res, 401, 'Your session is not valid. Sign in again.');
     }

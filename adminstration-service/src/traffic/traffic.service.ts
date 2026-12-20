@@ -21,6 +21,8 @@ export class TrafficService {
     status: number,
     milliseconds: number,
     user: string | null,
+    service?: string,
+    reason?: string,
   ): void {
     const event: TrafficEvent = {
       id: this.nextId,
@@ -30,6 +32,8 @@ export class TrafficService {
       status: status,
       milliseconds: milliseconds,
       user: user,
+      service: service,
+      reason: reason,
     };
     this.nextId = this.nextId + 1;
 

@@ -136,6 +136,13 @@ export class ListingsService {
     return toListing(await doc.save());
   }
 
+  // Backend to backend (Deal): both sides confirmed, so the item is sold.
+  async markSold(id: string) {
+    const doc = await this.model.findByIdAndUpdate(id, { status: 'sold' }, { new: true }).exec();
+    if (!doc) throw new NotFoundException('Listing not found.');
+    return toListing(doc);
+  }
+
   // Backend to backend (Offers): one more offer was placed on this listing.
   async offerPlaced(id: string) {
     const doc = await this.model.findByIdAndUpdate(id, { $inc: { offerCount: 1 } }, { new: true }).exec();

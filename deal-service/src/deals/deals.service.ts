@@ -128,11 +128,15 @@ export class DealsService {
   // Rule 3: the offer becomes "completed", each side gets +2 credits, both are notified.
   private async finish(deal: DealDocument) {
     await this.safely('tell the Offers service', () => this.sendWebhook(deal.offerId));
+    // The item changed hands, so the listing is no longer for sale.
+    await this.safely('mark the listing as sold', () =>
+      this.services.call('Listing', this.url('LISTING'), '/listings/' + deal.listingId + '/mark-sold', 'POST'),
+    );
     for (const userId of [deal.buyerId, deal.sellerId]) {
       await this.safely('give the bonus credits', () =>
         this.services.call('Balance', this.url('BALANCE'), '/balance/internal/earn', 'POST', { userId, amount: BONUS_CREDITS, label: 'Deal completed: ' + deal.listingTitle }),
       );
-      await this.notify(userId, 'Deal completed: ' + deal.listingTitle, `Both sides confirmed. You earned ${BONUS_CREDITS} credits.`);
+      await this.notify(userId, 'Deal completed: ' + deal.listingTitle, `Both sides confirmed the handoff, so the item is sold. You earned ${BONUS_CREDITS} credits.`);
     }
   }
 

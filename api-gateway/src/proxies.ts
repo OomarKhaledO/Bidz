@@ -12,6 +12,8 @@ export function buildProxies() {
       target: targetOf(route),
       changeOrigin: true,
       ws: true,
+      // Tells the service the request came through the gateway, so it is not counted twice.
+      headers: { 'x-bidz-gateway': '1' },
       pathFilter: route.prefixes,
       on: {
         error: (error, _req, res) => {

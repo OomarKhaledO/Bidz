@@ -67,6 +67,14 @@ export class ListingsController {
     return this.listingsService.answer(id, questionId, req.user!, dto.answer);
   }
 
+  // Backend to backend: the Deal service calls this when a deal is completed.
+  @Post(':id/mark-sold')
+  @HttpCode(200)
+  @UseGuards(ServiceGuard)
+  markSold(@Param('id', ParseObjectIdPipe) id: string) {
+    return this.listingsService.markSold(id);
+  }
+
   // Backend to backend: the Offers service calls this when an offer is placed.
   @Post(':id/offer-placed')
   @HttpCode(200)

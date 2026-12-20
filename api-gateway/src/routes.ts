@@ -27,4 +27,4 @@ export const PUBLIC_PATHS: RegExp[] = [
 ];
 
 // Only services may call these. They are never reachable from outside.
-export const INTERNAL_PATHS: RegExp[] = [/\/internal(\/|$)/, /\/webhooks\//, /\/offer-placed$/];
+export const INTERNAL_PATHS: RegExp[] = [/\/internal(\/|$)/, /\/webhooks\//, /\/offer-placed$/, /\/mark-sold$/];

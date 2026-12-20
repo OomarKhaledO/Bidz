@@ -213,4 +213,7 @@ export type TrafficEvent = {
   status: number;
   milliseconds: number;
   user: string | null;
+  // Set by the API gateway: which service answered, and why this request is critical.
+  service?: string;
+  reason?: string;
 };

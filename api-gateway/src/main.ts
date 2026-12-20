@@ -5,6 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { AppModule } from './app.module';
 import { blockInternal, rateLimiter, requestLogger, requireToken } from './gateway.middleware';
 import { buildProxies } from './proxies';
+import { trafficReporter } from './traffic-reporter';
 
 async function bootstrap() {
   // The proxy forwards the raw request, so Nest must not read the body first.
@@ -13,6 +14,7 @@ async function bootstrap() {
   // Order matters: CORS, log, limit, block internal paths, check the token, then forward.
   app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:3000' });
   app.use(requestLogger);
+  app.use(trafficReporter(app.get(JwtService)));
   app.use(rateLimiter(Number(process.env.RATE_LIMIT_PER_MINUTE ?? 600)));
   app.use(blockInternal);
   app.use(requireToken(app.get(JwtService)));

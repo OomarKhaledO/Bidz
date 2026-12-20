@@ -25,6 +25,10 @@ export class TrafficMiddleware implements NestMiddleware {
       return;
     }
 
+    // A request that came through the API gateway is reported by the gateway, which also knows
+    // the service and the reason. Recording it here too would show it twice.
+    const throughGateway = request.headers['x-bidz-gateway'] === '1';
+
     // The status is only known after the answer was sent, so we wait for that.
     response.on('finish', () => {
       const milliseconds = Date.now() - startTime;
@@ -38,7 +42,9 @@ export class TrafficMiddleware implements NestMiddleware {
       if (request.user && request.user.sub) {
         user = String(request.user.sub);
       }
-      this.trafficService.record(request.method, path, status, milliseconds, user);
+      if (!throughGateway) {
+        this.trafficService.record(request.method, path, status, milliseconds, user, 'administration');
+      }
     });
 
     next();
