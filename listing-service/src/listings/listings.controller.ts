@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req
 import { AdminGuard } from '../auth/admin.guard';
 import type { AuthedRequest } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ServiceGuard } from '../auth/service.guard';
 import { ParseObjectIdPipe } from '../common/parse-object-id.pipe';
 import { CreateListingDto } from './dto/create-listing.dto';
 import { AnswerQuestionDto, AskQuestionDto } from './dto/question.dto';
@@ -69,6 +70,7 @@ export class ListingsController {
   // Backend to backend: the Offers service calls this when an offer is placed.
   @Post(':id/offer-placed')
   @HttpCode(200)
+  @UseGuards(ServiceGuard)
   offerPlaced(@Param('id', ParseObjectIdPipe) id: string) {
     return this.listingsService.offerPlaced(id);
   }

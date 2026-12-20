@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Query, Req, UseGuards } from '@nes
 import { AdminGuard } from '../auth/admin.guard';
 import type { AuthedRequest } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ServiceGuard } from '../auth/service.guard';
 import { SetRatingDto } from './dto/set-rating.dto';
 import { SetStatusDto } from './dto/set-status.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
@@ -43,6 +44,7 @@ export class UsersController {
 
   // Backend to backend: used by the Deal service after a review.
   @Patch(':id/rating')
+  @UseGuards(ServiceGuard)
   setRating(@Param('id') id: string, @Body() dto: SetRatingDto) {
     return this.usersService.setRating(id, dto.rating, dto.reviewCount);
   }

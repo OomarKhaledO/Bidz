@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ServiceClient } from './service-client';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
@@ -20,6 +21,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly services: ServiceClient,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -36,7 +38,7 @@ export class AuthService {
     });
 
     const token = await this.sign(user.id, user.role);
-    await this.grantWelcomeCredits(user.id, token);
+    await this.grantWelcomeCredits(user.id);
     return { accessToken: token };
   }
 
@@ -57,15 +59,16 @@ export class AuthService {
 
   // Asks the Balance service for the 10 welcome credits. A missing or failing
   // Balance service must not stop someone from signing up.
-  private async grantWelcomeCredits(userId: string, token: string) {
+  private async grantWelcomeCredits(userId: string) {
     const url = this.config.get<string>('BALANCE_SERVICE_URL');
     if (!url) return;
     try {
-      await fetch(url + '/balance/grant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ userId, amount: 10, label: 'Welcome member allocation' }),
+      const result = await this.services.call('Balance', url, '/balance/internal/grant', 'POST', {
+        userId,
+        amount: 10,
+        label: 'Welcome member allocation',
       });
+      if (result.status >= 400) this.logger.warn('Balance service refused the welcome credits.');
     } catch (error) {
       this.logger.warn('Balance service not reachable, welcome credits not granted.');
     }
