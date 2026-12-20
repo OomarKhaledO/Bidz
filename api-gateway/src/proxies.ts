@@ -1,0 +1,28 @@
+import { Logger } from '@nestjs/common';
+import { createProxyMiddleware } from 'http-proxy-middleware';
+import type { Response } from 'express';
+import { ROUTES, targetOf } from './routes';
+
+const logger = new Logger('Proxy');
+
+// One proxy per service. WebSockets are enabled so the chat connection passes through too.
+export function buildProxies() {
+  return ROUTES.map((route) => {
+    const proxy = createProxyMiddleware({
+      target: targetOf(route),
+      changeOrigin: true,
+      ws: true,
+      pathFilter: route.prefixes,
+      on: {
+        error: (error, _req, res) => {
+          logger.warn(`${route.name} service did not answer: ${(error as Error).message}`);
+          // For WebSocket errors "res" is a socket, which has no status method.
+          if (typeof (res as Response).status === 'function') {
+            (res as Response).status(502).json({ statusCode: 502, message: `The ${route.name} service is not reachable right now.` });
+          }
+        },
+      },
+    });
+    return { route, proxy };
+  });
+}

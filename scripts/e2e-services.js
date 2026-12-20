@@ -1,6 +1,8 @@
 // End-to-end check of the services. Start all of them first, then: node scripts/e2e-services.js
 const { io } = require('../frontend/node_modules/socket.io-client');
 const H = { account: 'http://localhost:3001', listing: 'http://localhost:3002', offers: 'http://localhost:3003', balance: 'http://localhost:3004', deal: 'http://localhost:3005', notif: 'http://localhost:3006', admin: 'http://localhost:3007', chat: 'http://localhost:3008' };
+// With GATEWAY=http://localhost:8080 every call goes through the API gateway instead of straight to each service.
+if (process.env.GATEWAY) for (const k of Object.keys(H)) H[k] = process.env.GATEWAY;
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  -> ' + extra)); };
 async function call(svc, method, path, token, body) {
@@ -17,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500);
   let b = await call('balance', 'GET', '/balance/me', buyerT);
   ok('welcome credits = 10 (Account -> Balance)', b.d.credits === 10, JSON.stringify(b));
-  ok('balance internal call refused for a member', (await call('balance', 'POST', '/balance/internal/grant', buyerT, { userId: buyerId, amount: 99 })).s === 403);
+  ok('balance internal call refused for a member', [403, 404].includes((await call('balance', 'POST', '/balance/internal/grant', buyerT, { userId: buyerId, amount: 99 })).s));
   ok('top-up rejects 7', (await call('balance', 'POST', '/balance/top-up', buyerT, { amount: 7 })).s === 400);
   ok('top-up 5 -> 15', (await call('balance', 'POST', '/balance/top-up', buyerT, { amount: 5 })).d.credits === 15);
 
@@ -93,7 +95,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('seller credits 10+2', (await call('balance', 'GET', '/balance/me', sellerT)).d.credits === 12);
   const led = (await call('balance', 'GET', '/balance/ledger', buyerT)).d;
   ok('ledger newest first, has earn', led[0].type === 'earn' && led.some((e) => e.type === 'spend' && e.delta === -1) && led.some((e) => e.type === 'refund'));
-  ok('webhook without signature refused', (await call('offers', 'POST', '/offers/webhooks/deal-completed', null, { offerId: oid })).s === 401);
+  ok('webhook without signature refused', [401, 404].includes((await call('offers', 'POST', '/offers/webhooks/deal-completed', null, { offerId: oid })).s));
   ok('rating 6 -> 400', (await call('deal', 'POST', `/deals/${deal.id}/reviews`, buyerT, { rating: 6 })).s === 400);
   const rv = await call('deal', 'POST', `/deals/${deal.id}/reviews`, buyerT, { rating: 4, comment: '' });
   ok('buyer review -> buyerRated', rv.d.buyerRated === true && rv.d.sellerRated === false, JSON.stringify(rv));
@@ -102,7 +104,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('reviews list has default comment', rs.length === 1 && rs[0].comment.length > 0 && rs[0].rating === 4, JSON.stringify(rs));
   const u = (await call('account', 'GET', '/users/me', sellerT)).d;
   ok('Account rating updated (Deal -> Account)', u.rating === 4 && u.reviewCount === 1, JSON.stringify(u));
-  ok('rating endpoint refused for a member', (await call('account', 'PATCH', `/users/${sellerId}/rating`, buyerT, { rating: 5, reviewCount: 99 })).s === 403);
+  ok('rating endpoint refused for a member', [403, 404].includes((await call('account', 'PATCH', `/users/${sellerId}/rating`, buyerT, { rating: 5, reviewCount: 99 })).s));
   // reject + refund path
   const l3 = (await call('listing', 'POST', '/listings', sellerT, { title: 'E2E Chair', category: 'Furniture & Objects', condition: 'Fair', priceCents: 5000, location: 'Giza' })).d.id;
   const o3 = (await call('offers', 'POST', '/offers', buyerT, { listingId: l3, amountCents: 4000 })).d.id;
@@ -120,6 +122,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await call('notif', 'POST', '/notifications/read-all', sellerT);
   ok('read-all -> 0', (await call('notif', 'GET', '/notifications/unread-count', sellerT)).d.count === 0);
   ok('cannot read others notification -> 404', (await call('notif', 'POST', `/notifications/${ns[0].id}/read`, buyerT)).s === 404);
+  if (process.env.GATEWAY) {
+    ok('GATEWAY: no token -> 401', (await call('listing', 'GET', '/listings')).s === 401);
+    ok('GATEWAY: garbage token -> 401', (await call('listing', 'GET', '/listings', 'abc')).s === 401);
+    ok('GATEWAY: sign-in is public (reaches Account -> 401 wrong pw)', (await call('account', 'POST', '/auth/login', null, { email: 'no@x.com', password: 'x' })).s === 401);
+    ok('GATEWAY: public listings need no token', (await call('listing', 'GET', '/listings/public/active')).s === 200);
+    ok('GATEWAY: internal path blocked -> 404', (await call('deal', 'POST', '/deals/internal', sellerT, {})).s === 404);
+    ok('GATEWAY: offer-placed blocked -> 404', (await call('listing', 'POST', '/listings/' + lid + '/offer-placed', sellerT)).s === 404);
+    ok('GATEWAY: unknown path -> 404', (await call('listing', 'GET', '/nope', sellerT)).s === 404);
+    ok('GATEWAY: /health public', (await call('listing', 'GET', '/health')).d.status === 'ok');
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(0);
 })().catch((e) => { console.log('CRASH', e); process.exit(1); });

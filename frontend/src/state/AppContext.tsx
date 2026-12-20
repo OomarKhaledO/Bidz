@@ -35,6 +35,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [credits, setCredits] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [ready, setReady] = useState(false);
+  // Goes up after every long-poll answer, so the next wait starts.
+  const [pollTick, setPollTick] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
 
   const showToast = useCallback((message: string, tone: ToastTone = "neutral") => {
@@ -87,6 +89,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh().then(() => setReady(true));
   }, [refresh]);
+
+  // Long polling: ask the Notification service "tell me when my unread number is no longer N".
+  // The service holds the request open until something happens (or ~25 seconds), so the bell
+  // updates at once without asking over and over. Only the real service has this call.
+  useEffect(() => {
+    const wait = notifications.waitForChange;
+    if (currentUser === null || !wait) {
+      return;
+    }
+    let stopped = false;
+    wait(unreadCount)
+      .then((count) => {
+        if (stopped) {
+          return;
+        }
+        setUnreadCount(count);
+        if (count !== unreadCount) {
+          // News usually means credits moved too (deal bonus, refund).
+          balance.get().then((result) => setCredits(result.credits)).catch(() => undefined);
+        }
+        setPollTick((tick) => tick + 1);
+      })
+      .catch(() => {
+        // The service is down or the session ended: try again in a few seconds.
+        if (!stopped) {
+          setTimeout(() => setPollTick((tick) => tick + 1), 5000);
+        }
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [currentUser, unreadCount, pollTick]);
 
   async function login(input: LoginInput) {
     await account.login(input);
