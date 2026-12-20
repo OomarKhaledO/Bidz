@@ -11,6 +11,10 @@ async function bootstrap() {
   // The proxy forwards the raw request, so Nest must not read the body first.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
+  // Behind a host's proxy (Render) the real visitor address is in a header; without this every
+  // visitor would share one rate limit.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // Order matters: CORS, log, limit, block internal paths, check the token, then forward.
   app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:3000' });
   app.use(requestLogger);
