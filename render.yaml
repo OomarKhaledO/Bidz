@@ -1,0 +1,202 @@
+# Render Blueprint: creates all nine backend services from this repository.
+# Render dashboard -> New -> Blueprint -> pick this repo. Render then asks for the three secrets below, once.
+# The addresses use the prefix "bidz-k7x2" so they are unique on onrender.com. If Render says a name is taken,
+# change the prefix here and in every URL below (find and replace "bidz-k7x2").
+# FRONTEND_URL must be the real Vercel address (it is only used to allow the browser, CORS).
+envVarGroups:
+  - name: bidz-secrets
+    envVars:
+      - key: MONGODB_URI   # the MongoDB Atlas connection string. Each service picks its own database in code.
+        sync: false
+      - key: JWT_SECRET    # one value for every service
+        sync: false
+      - key: WEBHOOK_SECRET # shared by offers and deal only
+        sync: false
+services:
+  - type: web
+    name: bidz-k7x2-gateway
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: api-gateway
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: ACCOUNT_URL
+        value: https://bidz-k7x2-account.onrender.com
+      - key: LISTING_URL
+        value: https://bidz-k7x2-listing.onrender.com
+      - key: OFFERS_URL
+        value: https://bidz-k7x2-offers.onrender.com
+      - key: BALANCE_URL
+        value: https://bidz-k7x2-balance.onrender.com
+      - key: DEAL_URL
+        value: https://bidz-k7x2-deal.onrender.com
+      - key: NOTIFICATION_URL
+        value: https://bidz-k7x2-notification.onrender.com
+      - key: ADMIN_URL
+        value: https://bidz-k7x2-administration.onrender.com
+      - key: CHATTING_URL
+        value: https://bidz-k7x2-chatting.onrender.com
+  - type: web
+    name: bidz-k7x2-account
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: account-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: BALANCE_SERVICE_URL
+        value: https://bidz-k7x2-balance.onrender.com
+  - type: web
+    name: bidz-k7x2-listing
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: listing-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: ACCOUNT_SERVICE_URL
+        value: https://bidz-k7x2-account.onrender.com
+  - type: web
+    name: bidz-k7x2-offers
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: offers-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: LISTING_SERVICE_URL
+        value: https://bidz-k7x2-listing.onrender.com
+      - key: BALANCE_SERVICE_URL
+        value: https://bidz-k7x2-balance.onrender.com
+      - key: NOTIFICATION_SERVICE_URL
+        value: https://bidz-k7x2-notification.onrender.com
+      - key: DEAL_SERVICE_URL
+        value: https://bidz-k7x2-deal.onrender.com
+      - key: CHATTING_SERVICE_URL
+        value: https://bidz-k7x2-chatting.onrender.com
+  - type: web
+    name: bidz-k7x2-balance
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: balance-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+  - type: web
+    name: bidz-k7x2-deal
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: deal-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: OFFERS_SERVICE_URL
+        value: https://bidz-k7x2-offers.onrender.com
+      - key: BALANCE_SERVICE_URL
+        value: https://bidz-k7x2-balance.onrender.com
+      - key: NOTIFICATION_SERVICE_URL
+        value: https://bidz-k7x2-notification.onrender.com
+      - key: ACCOUNT_SERVICE_URL
+        value: https://bidz-k7x2-account.onrender.com
+      - key: LISTING_SERVICE_URL
+        value: https://bidz-k7x2-listing.onrender.com
+  - type: web
+    name: bidz-k7x2-notification
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: notification-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+  - type: web
+    name: bidz-k7x2-administration
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: adminstration-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app
+      - key: ACCOUNT_SERVICE_URL
+        value: https://bidz-k7x2-account.onrender.com
+      - key: LISTING_SERVICE_URL
+        value: https://bidz-k7x2-listing.onrender.com
+      - key: OFFERS_SERVICE_URL
+        value: https://bidz-k7x2-offers.onrender.com
+      - key: DEAL_SERVICE_URL
+        value: https://bidz-k7x2-deal.onrender.com
+      - key: NOTIFICATION_SERVICE_URL
+        value: https://bidz-k7x2-notification.onrender.com
+      - key: FAKE_ACCOUNTS
+        value: "false"
+      - key: FAKE_LISTINGS
+        value: "false"
+      - key: FAKE_OFFERS
+        value: "false"
+      - key: FAKE_DEALS
+        value: "false"
+      - key: FAKE_NOTIFICATIONS
+        value: "false"
+  - type: web
+    name: bidz-k7x2-chatting
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: chatting-service
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - fromGroup: bidz-secrets
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: FRONTEND_URL
+        value: https://bidz-k7x2.vercel.app

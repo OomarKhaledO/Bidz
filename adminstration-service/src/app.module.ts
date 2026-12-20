@@ -18,7 +18,8 @@ import { TrafficModule } from './traffic/traffic.module';
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        return { uri: config.get<string>('MONGODB_URI') };
+        // Own database for this service, even if the connection string names another one.
+        return { uri: config.get<string>('MONGODB_URI'), dbName: 'bidz-admin' };
       },
     }),
     AuthModule,
