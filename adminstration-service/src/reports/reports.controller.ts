@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -8,11 +7,21 @@ import {
   Post,
   Req,
   UseGuards,
+  ValidationPipe,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/admin.guard';
 import type { AuthedRequest } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateReportDto } from './dto/create-report.dto';
+import { ParseReportIdPipe } from './pipes/parse-report-id.pipe';
 import { ReportsService } from './reports.service';
+
+// Checks the body against the DTO. Only the fields written in the DTO are kept.
+const bodyPipe = new ValidationPipe({
+  whitelist: true,
+  transform: true,
+  stopAtFirstError: true,
+});
 
 @Controller()
 export class ReportsController {
@@ -21,23 +30,10 @@ export class ReportsController {
   // POST /reports  { listingId, reason }  (any signed-in member)
   @Post('reports')
   @UseGuards(JwtAuthGuard)
-  async createReport(@Body() body: any, @Req() request: AuthedRequest) {
-    // Check the body by hand, so the messages are easy to read.
-    if (!body || typeof body.listingId !== 'string' || body.listingId.trim() === '') {
-      throw new BadRequestException('listingId is required.');
-    }
-    if (typeof body.reason !== 'string' || body.reason.trim() === '') {
-      throw new BadRequestException('Write a reason for the report.');
-    }
-
+  async createReport(@Body(bodyPipe) body: CreateReportDto, @Req() request: AuthedRequest) {
     const reporterId = String(request.user?.sub);
     const token = String(request.token);
-    return this.reportsService.createReport(
-      body.listingId.trim(),
-      body.reason.trim(),
-      reporterId,
-      token,
-    );
+    return this.reportsService.createReport(body.listingId, body.reason, reporterId, token);
   }
 
   // GET /admin/reports  (admin only)
@@ -51,7 +47,7 @@ export class ReportsController {
   @Post('admin/reports/:id/dismiss')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard, AdminGuard)
-  async dismissReport(@Param('id') id: string) {
+  async dismissReport(@Param('id', ParseReportIdPipe) id: string) {
     return this.reportsService.dismissReport(id);
   }
 }

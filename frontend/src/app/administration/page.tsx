@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import ManageListings from "@/components/admin/ManageListings";
 import ManageUsers from "@/components/admin/ManageUsers";
 import Statistics from "@/components/admin/Statistics";
+import TrafficPanel from "@/components/admin/TrafficPanel";
 import { useApp } from "@/state/AppContext";
 
-type AdminTab = "listings" | "users" | "stats";
+type AdminTab = "listings" | "users" | "stats" | "traffic";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "listings", label: "Manage Listings" },
   { id: "users", label: "Manage User Accounts" },
   { id: "stats", label: "View Statistics" },
+  { id: "traffic", label: "Live Traffic" },
 ];
 
 export default function AdministrationPage() {
@@ -58,8 +60,10 @@ export default function AdministrationPage() {
     body = <ManageListings />;
   } else if (tab === "users") {
     body = <ManageUsers />;
-  } else {
+  } else if (tab === "stats") {
     body = <Statistics />;
+  } else {
+    body = <TrafficPanel />;
   }
 
   return (

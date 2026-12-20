@@ -16,3 +16,8 @@ export function timeAgo(iso: string): string {
   }
   return Math.floor(seconds / 86400) + "d ago";
 }
+
+// A clock time like "14:05:09 UTC". The server pages use it to show when they were made.
+export function clockTime(date: Date): string {
+  return date.toISOString().slice(11, 19) + " UTC";
+}
