@@ -89,6 +89,46 @@ describe('Reports (e2e)', () => {
       .expect(400);
   });
 
+  it('a missing reason gives the readable message', async () => {
+    const response = await sendReport(memberToken, 'l_5', '   ').expect(400);
+    // The pipe gives the messages as a list, and the frontend joins them.
+    expect(response.body.message).toEqual(['Write a reason for the report.']);
+  });
+
+  it('a missing listingId gives the readable message', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/reports')
+      .set('Authorization', 'Bearer ' + memberToken)
+      .send({ reason: 'Bad' })
+      .expect(400);
+    expect(response.body.message).toEqual(['listingId is required.']);
+  });
+
+  it('a number instead of a text gives 400', () => {
+    return request(app.getHttpServer())
+      .post('/reports')
+      .set('Authorization', 'Bearer ' + memberToken)
+      .send({ listingId: 5, reason: 'Bad' })
+      .expect(400);
+  });
+
+  it('spaces around the texts are removed', async () => {
+    const response = await sendReport(memberToken, '  l_5  ', '  Looks fake.  ').expect(201);
+    expect(response.body.listingId).toBe('l_5');
+    expect(response.body.reason).toBe('Looks fake.');
+  });
+
+  it('extra fields in the body are ignored', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/reports')
+      .set('Authorization', 'Bearer ' + memberToken)
+      .send({ listingId: 'l_5', reason: 'Looks fake.', status: 'actioned', reporterId: 'u_admin' })
+      .expect(201);
+    // The member cannot choose the status or the reporter.
+    expect(response.body.status).toBe('open');
+    expect(response.body.reporterId).toBe('u_nadia');
+  });
+
   it('the same member cannot report the same listing twice', async () => {
     await sendReport(memberToken, 'l_5', 'First').expect(201);
     const response = await sendReport(memberToken, 'l_5', 'Second').expect(409);
