@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import Header from "@/components/Header";
 import Toast from "@/components/Toast";
@@ -36,6 +37,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
 
             <main className="max-w-[1340px] mx-auto px-4 sm:px-6 py-8">{children}</main>
+
+            <footer className="border-t border-line text-[11px] text-muted">
+              <div className="max-w-[1340px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap gap-x-6 gap-y-1">
+                <Link href="/community" className="hover:text-ink">Community</Link>
+                <Link href="/moderation-rules" className="hover:text-ink">How moderation works</Link>
+                <Link href="/status" className="hover:text-ink">Platform status</Link>
+              </div>
+            </footer>
             <Toast />
           </div>
         </AppProvider>

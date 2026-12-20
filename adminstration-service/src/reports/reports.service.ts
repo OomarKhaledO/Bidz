@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { isValidObjectId, Model } from 'mongoose';
+import { Model } from 'mongoose';
 import { ListingsClient } from '../clients/listings.client';
 import { Report } from './report.schema';
 
@@ -41,10 +41,6 @@ export class ReportsService {
 
   // The admin decides the report needs no action.
   async dismissReport(id: string) {
-    if (!isValidObjectId(id)) {
-      throw new NotFoundException('Report not found.');
-    }
-
     const report = await this.reportModel.findById(id).exec();
     if (!report) {
       throw new NotFoundException('Report not found.');

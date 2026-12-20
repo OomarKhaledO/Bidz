@@ -195,3 +195,22 @@ export type AdminStats = {
 
 export type LoginInput = { email: string; password: string };
 export type RegisterInput = { name: string; email: string; password: string; location: string };
+
+// The public totals from GET /public/stats (no names, no emails).
+export type PublicStats = {
+  members: number;
+  activeListings: number;
+  completedDeals: number;
+  updatedAt: string;
+};
+
+// One request that reached the Administration service (from the live traffic stream).
+export type TrafficEvent = {
+  id: number;
+  time: string;
+  method: string;
+  path: string;
+  status: number;
+  milliseconds: number;
+  user: string | null;
+};
