@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
 import { JwtService } from '@nestjs/jwt';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { blockInternal, rateLimiter, requestLogger, requireToken } from './gateway.middleware';
 import { buildProxies } from './proxies';
@@ -16,7 +17,14 @@ async function bootstrap() {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // Order matters: CORS, log, limit, block internal paths, check the token, then forward.
-  app.enableCors({ origin: process.env.FRONTEND_URL ?? 'http://localhost:3000' });
+  // FRONTEND_URL can hold several addresses separated by commas (local site and the Vercel site).
+  // Chrome asks a public website for permission before it talks to a service on the same computer
+  // ("private network access"), so that preflight must be answered with this header.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    next();
+  });
+  app.enableCors({ origin: (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',').map((o) => o.trim()) });
   app.use(requestLogger);
   app.use(trafficReporter(app.get(JwtService)));
   app.use(rateLimiter(Number(process.env.RATE_LIMIT_PER_MINUTE ?? 600)));
