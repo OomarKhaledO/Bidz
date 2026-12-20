@@ -29,7 +29,8 @@ function statusColor(status: number): string {
   return "text-emerald";
 }
 
-// Live traffic: every request that reaches the Administration service, shown as it happens.
+// Live traffic: the critical requests of the whole system (errors, refused access, sign-ins, credits,
+// offers, deals, reports, admin actions), shown as they happen. The API gateway reports them.
 // It uses SSE (Server-Sent Events). The browser's EventSource cannot send the Authorization
 // header, so this reads the stream with fetch, and the token stays in the header.
 export default function TrafficPanel() {
@@ -175,6 +176,8 @@ export default function TrafficPanel() {
         <td className="py-1.5 pr-4 tabular-nums text-muted">{new Date(event.time).toLocaleTimeString()}</td>
         <td className="py-1.5 pr-4 font-medium">{event.method}</td>
         <td className="py-1.5 pr-4 font-mono text-xs break-all">{event.path}</td>
+        <td className="py-1.5 pr-4 text-muted">{event.service || "-"}</td>
+        <td className="py-1.5 pr-4">{event.reason || "-"}</td>
         <td className={"py-1.5 pr-4 tabular-nums " + statusColor(event.status)}>{event.status}</td>
         <td className="py-1.5 pr-4 tabular-nums text-muted">{event.milliseconds} ms</td>
         <td className="py-1.5 text-muted">{userText}</td>
@@ -182,7 +185,7 @@ export default function TrafficPanel() {
     );
   }
 
-  let table = <p className="text-sm text-muted">No requests yet. Use the other tabs and they appear here.</p>;
+  let table = <p className="text-sm text-muted">No critical requests yet. Sign in, place an offer or trigger an error and it appears here.</p>;
   if (rows.length > 0) {
     table = (
       <div className="overflow-x-auto">
@@ -192,6 +195,8 @@ export default function TrafficPanel() {
               <th className="pb-2 pr-4 font-normal">Time</th>
               <th className="pb-2 pr-4 font-normal">Method</th>
               <th className="pb-2 pr-4 font-normal">Path</th>
+              <th className="pb-2 pr-4 font-normal">Service</th>
+              <th className="pb-2 pr-4 font-normal">Why</th>
               <th className="pb-2 pr-4 font-normal">Status</th>
               <th className="pb-2 pr-4 font-normal">Duration</th>
               <th className="pb-2 font-normal">User</th>

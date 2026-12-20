@@ -7,4 +7,7 @@ export type TrafficEvent = {
   status: number;
   milliseconds: number;
   user: string | null;
+  // Which service handled it, and why it is worth the admin's attention (set by the gateway).
+  service?: string;
+  reason?: string;
 };

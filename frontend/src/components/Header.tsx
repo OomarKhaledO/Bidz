@@ -9,6 +9,7 @@ import BidzLogo from "./BidzLogo";
 // Names match the services in the team's use-case diagram.
 const NAV: [string, string][] = [
   ["/browse", "Market"],
+  ["/featured", "Featured"],
   ["/listings", "Listing"],
   ["/offers", "Offers"],
   ["/deals", "Deal"],

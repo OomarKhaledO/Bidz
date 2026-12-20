@@ -8,6 +8,8 @@ type NotificationsApi = {
   unreadCount: () => Promise<number>;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  // Long polling. Only the real service has it: waits until the unread number is no longer `known`.
+  waitForChange?: (known: number) => Promise<number>;
 };
 
 // The notifications that belong to the signed-in user.
@@ -58,6 +60,11 @@ const realNotifications: NotificationsApi = {
 
   async markAllRead() {
     await request("notifications", "/notifications/read-all", { method: "POST" });
+  },
+
+  async waitForChange(known) {
+    const result = await request<{ count: number }>("notifications", "/notifications/unread-count/wait", { query: { known: known } });
+    return result.count;
   },
 };
 
