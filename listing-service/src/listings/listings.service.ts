@@ -61,6 +61,14 @@ export class ListingsService {
     return (await this.model.find(query).sort(sort).exec()).map(toListing);
   }
 
+  // For the public pages (no sign-in): active listings only, featured first.
+  async publicActive(sellerId?: string) {
+    const query: Record<string, any> = { status: 'active' };
+    if (sellerId) query.sellerId = sellerId;
+    const docs = await this.model.find(query).sort({ featured: -1, createdAt: -1 }).limit(24).exec();
+    return docs.map(toListing);
+  }
+
   async mine(sellerId: string) {
     const docs = await this.model.find({ sellerId, status: { $ne: 'removed' } }).sort({ createdAt: -1 }).exec();
     return docs.map(toListing);

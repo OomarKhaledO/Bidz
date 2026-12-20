@@ -61,6 +61,12 @@ export class UsersService {
     });
   }
 
+  // Public profile for the server-rendered member page: no email, no role.
+  async publicProfile(id: string) {
+    const { email, role, ...publicData } = toUser(await this.getOne(id));
+    return publicData;
+  }
+
   async all() {
     return (await this.model.find().sort({ createdAt: -1 }).exec()).map(toUser);
   }
