@@ -1,36 +1,42 @@
-import {
-  createListingSchema,
-  pageSchema,
-  updateListingSchema,
-} from './listings.dto';
+import { createListingSchema, updateListingSchema } from './listings.dto';
 
 describe('listing schemas', () => {
-  const bike = {
-    title: 'Road bike',
-    description: 'Ridden twice',
-    priceCents: 150000,
-    category: 'sports',
-    condition: 'used',
+  const camera = {
+    title: 'Leica M3',
+    category: 'Cameras & Optics',
+    condition: 'Very Good',
+    priceCents: 145000,
+    location: 'Heliopolis, Cairo',
+    summary: 'Shutter speeds accurate.',
   };
 
-  it('accepts a complete listing', () => {
-    expect(createListingSchema.safeParse(bike).success).toBe(true);
+  it('accepts a listing without history or photos', () => {
+    expect(createListingSchema.parse(camera)).toMatchObject({
+      history: '',
+      images: [],
+    });
   });
 
-  it.each([0, -5, 19.99])('rejects a price of %p cents', (priceCents) => {
-    const result = createListingSchema.safeParse({ ...bike, priceCents });
+  it.each([
+    { priceCents: 0 },
+    { priceCents: -5 },
+    { priceCents: 19.99 },
+    { category: 'Cars' },
+    { condition: 'used' },
+    { images: ['javascript:alert(1)'] },
+  ])('rejects %j', (change) => {
+    const result = createListingSchema.safeParse({ ...camera, ...change });
     expect(result.success).toBe(false);
   });
 
-  it('does not let a client choose the seller', () => {
-    const sellerId = 'someone-else';
-    expect(createListingSchema.safeParse({ ...bike, sellerId }).success).toBe(
-      false,
-    );
-    expect(updateListingSchema.safeParse({ sellerId }).success).toBe(false);
-  });
-
-  it('defaults to the first page of 20', () => {
-    expect(pageSchema.parse({})).toEqual({ page: 1, limit: 20 });
-  });
+  it.each(['sellerId', 'featured', 'offerCount'])(
+    'does not let a client set %s',
+    (field) => {
+      const extra = { [field]: 1 };
+      expect(
+        createListingSchema.safeParse({ ...camera, ...extra }).success,
+      ).toBe(false);
+      expect(updateListingSchema.safeParse(extra).success).toBe(false);
+    },
+  );
 });

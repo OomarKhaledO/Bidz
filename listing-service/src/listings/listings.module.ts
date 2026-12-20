@@ -1,12 +1,15 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { Listing } from './listing.entity';
+import { MongooseModule } from '@nestjs/mongoose';
+import { JwtAuth } from '../jwt-auth.provider';
+import { Listing, ListingSchema } from './listing.schema';
 import { ListingsController } from './listings.controller';
 import { ListingsService } from './listings.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Listing])],
+  imports: [
+    MongooseModule.forFeature([{ name: Listing.name, schema: ListingSchema }]),
+  ],
   controllers: [ListingsController],
-  providers: [ListingsService],
+  providers: [ListingsService, JwtAuth],
 })
 export class ListingsModule {}

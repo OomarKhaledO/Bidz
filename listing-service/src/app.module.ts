@@ -1,29 +1,28 @@
-import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtAuth } from './jwt-auth.provider';
+import { MongooseModule } from '@nestjs/mongoose';
+import { validateEnv } from './env';
 import { ListingsModule } from './listings/listings.module';
+import { SignInMessageFilter } from './sign-in-message.filter';
+import { validationPipe } from './validation.pipe';
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
-    TypeOrmModule.forRootAsync({
+    ConfigModule.forRoot({ validate: validateEnv }),
+    MongooseModule.forRootAsync({
       useFactory: () => ({
-        type: 'better-sqlite3' as const,
-        database: process.env.DATABASE_PATH ?? 'listing.sqlite',
-        autoLoadEntities: true,
-        // Creates tables from the entities. Switch to migrations before a real deployment.
-        synchronize: process.env.NODE_ENV !== 'production',
+        uri: process.env.MONGODB_URI,
+        waitForModelInit: true,
       }),
     }),
     AuthenticationModule.forRoot(),
     ListingsModule,
   ],
   providers: [
-    JwtAuth,
-    { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
+    { provide: APP_PIPE, useValue: validationPipe },
+    { provide: APP_FILTER, useClass: SignInMessageFilter },
   ],
 })
 export class AppModule {}

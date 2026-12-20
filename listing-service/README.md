@@ -1,29 +1,38 @@
 # Listing service
 
-Sellers create and manage listings, and anyone can view them. Built with NestJS, with its own SQLite database.
+Creating, managing and browsing listings, as described in section 4 of `frontend/CONTRACT.md`. Built with NestJS and MongoDB. Runs on port 3002.
 
 ## Run it
 
-```bash
-npm install
-cp .env.example .env   # then set JWT_SECRET to the same value as in account-service
-npm run start:dev
-```
+1. `npm install`
+2. Copy `.env.example` to `.env`.
+3. Set `MONGODB_URI` to your connection string, ending in this service's own database name: `...mongodb.net/bidz-listing`.
+4. Set `JWT_SECRET` to the same value as in account-service.
+5. `npm run start:dev`
 
-It listens on http://localhost:3002. The database file is created on first start. Get a token by signing in through account-service.
+Never commit `.env`. When deploying, set the same names as environment variables, and set `FRONTEND_URL` to the frontend's real address.
 
 ## Endpoints
 
-| Endpoint | Body or query | Needs a token |
+| Endpoint | Who | What it does |
 | --- | --- | --- |
-| `POST /listings` | `title`, `description`, `priceCents`, `category`, `condition` (`new` or `used`) | yes |
-| `GET /listings` | `?page=1&limit=20`; active listings only | no |
-| `GET /listings/mine` | `?page=1&limit=20`; includes sold listings | yes |
-| `GET /listings/:id` | | no |
-| `PATCH /listings/:id` | any of the fields above, or `status` (`active` or `sold`) | yes, the seller's |
-| `DELETE /listings/:id` | | yes, the seller's |
+| `GET /listings?q&category&condition&location&maxPriceCents&sort` | anyone | Active listings as `{ items, total }` |
+| `GET /listings/:id` | anyone | One listing. A removed one is 404, except for an admin. |
+| `GET /listings/mine` | signed in | Your active and sold listings |
+| `POST /listings` | signed in | Creates a listing |
+| `PATCH /listings/:id` | its seller | Edits it, or marks it sold with `{ "status": "sold" }` |
+| `PATCH /listings/:id` `{ status }` | admin | Removes or restores any listing, for Administration |
+| `DELETE /listings/:id` | its seller | Sets the status to `removed` |
+| `POST /listings/:id/questions` `{ question }` | signed in | Asks a question |
+| `PATCH /listings/:id/questions/:questionId` `{ answer }` | its seller | Answers it |
+| `GET /listings/all` | admin | Every listing of every status, for Administration |
+| `POST /listings/:id/offer-count` | another service | Adds 1 to `offerCount`. Offers calls it when an offer is placed. |
 
-`priceCents` is a whole number: 150000 means 1500.00.
+Once a listing is removed, only an admin can bring it back.
+
+"Another service" means a token with `role: service`. The account-service README shows how to make one.
+
+Ids are MongoDB ids (24 characters), not UUIDs. A service that checks listing ids must accept them.
 
 ## Tests
 
@@ -31,3 +40,5 @@ It listens on http://localhost:3002. The database file is created on first start
 npm test
 npm run test:e2e
 ```
+
+The e2e tests use a throwaway local MongoDB, never the one in `.env`. The first run downloads it once (about 900 MB on Windows).
