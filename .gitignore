@@ -4,3 +4,5 @@ dist/
 .env.*
 !.env.example
 coverage/
+# Local tunnel program (large binary, never commit)
+scripts/bin/
