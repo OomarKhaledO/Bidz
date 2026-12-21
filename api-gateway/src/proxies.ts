@@ -16,6 +16,10 @@ export function buildProxies() {
       headers: { 'x-bidz-gateway': '1' },
       pathFilter: route.prefixes,
       on: {
+        // The gateway alone decides CORS; a service's own header would override it.
+        proxyRes: (proxyRes) => {
+          for (const h of Object.keys(proxyRes.headers)) if (h.startsWith('access-control-')) delete proxyRes.headers[h];
+        },
         error: (error, _req, res) => {
           logger.warn(`${route.name} service did not answer: ${(error as Error).message}`);
           // For WebSocket errors "res" is a socket, which has no status method.
