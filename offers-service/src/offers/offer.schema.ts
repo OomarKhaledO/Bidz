@@ -18,3 +18,8 @@ export class Offer {
 }
 
 export const OfferSchema = SchemaFactory.createForClass(Offer);
+
+// The database itself keeps two rules, so two requests at the same moment can't break them:
+// one pending offer per buyer per listing (rule 4), and one accepted offer per listing (rule 8).
+OfferSchema.index({ listingId: 1, buyerId: 1 }, { name: 'one_pending_offer_per_buyer', unique: true, partialFilterExpression: { status: 'pending' } });
+OfferSchema.index({ listingId: 1 }, { name: 'one_accepted_offer_per_listing', unique: true, partialFilterExpression: { status: 'accepted' } });

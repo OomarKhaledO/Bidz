@@ -12,7 +12,7 @@ import { OffersModule } from './offers/offers.module';
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('MONGODB_URI'),
         // Own database for this service, even if the connection string names none.
-        dbName: 'bidz-offers',
+        dbName: config.get<string>('MONGODB_DB') ?? 'bidz-offers',
       }),
     }),
     AuthModule,
