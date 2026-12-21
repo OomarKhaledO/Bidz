@@ -35,9 +35,16 @@ export class ChatService {
   ) {}
 
   // Backend to backend. Calling it twice for the same offer gives the same conversation.
+  // An upsert, so two calls at the same moment still make one conversation.
   async open(dto: OpenConversationDto) {
-    const existing = await this.conversations.findOne({ offerId: dto.offerId }).exec();
-    return toConversation(existing ?? (await this.conversations.create(dto)));
+    const doc = await this.conversations
+      .findOneAndUpdate({ offerId: dto.offerId }, { $setOnInsert: dto }, { upsert: true, returnDocument: 'after' })
+      .exec()
+      .catch(async (error: { code?: number }) => {
+        if (error?.code !== 11000) throw error;
+        return this.conversations.findOne({ offerId: dto.offerId }).exec();
+      });
+    return toConversation(doc!);
   }
 
   async mine(userId: string, offerId?: string, listingId?: string) {

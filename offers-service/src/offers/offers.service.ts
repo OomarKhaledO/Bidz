@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -31,10 +32,13 @@ function toOffer(doc: OfferDocument) {
   };
 }
 
+// MongoDB's answer when a unique index refuses a write.
+const isDuplicate = (error: unknown) => (error as { code?: number })?.code === 11000;
+
 const dollars = (cents: number) => '$' + (cents / 100).toLocaleString('en-US');
 
 @Injectable()
-export class OffersService {
+export class OffersService implements OnModuleInit {
   private readonly logger = new Logger(OffersService.name);
 
   constructor(
@@ -42,6 +46,11 @@ export class OffersService {
     private readonly services: ServiceClient,
     private readonly config: ConfigService,
   ) {}
+
+  // The unique indexes carry rules 4 and 8, so they must exist before the first request.
+  async onModuleInit() {
+    await this.model.createIndexes();
+  }
 
   private url(name: string) {
     return this.config.get<string>(name + '_SERVICE_URL') ?? '';
@@ -102,6 +111,8 @@ export class OffersService {
       });
     } catch (error) {
       await this.balance('refund', buyerId, 'Offer could not be saved');
+      // Two clicks at the same moment: the index refused the second offer.
+      if (isDuplicate(error)) throw new ConflictException('You already have a pending offer on this listing.');
       throw error;
     }
 
@@ -132,7 +143,13 @@ export class OffersService {
     }
 
     // Move pending -> accepted in one step, so two clicks cannot both win.
-    const accepted = await this.model.findOneAndUpdate({ _id: id, status: 'pending' }, { status: 'accepted' }, { new: true }).exec();
+    let accepted: OfferDocument | null;
+    try {
+      accepted = await this.model.findOneAndUpdate({ _id: id, status: 'pending' }, { status: 'accepted' }, { returnDocument: 'after' }).exec();
+    } catch (error) {
+      if (isDuplicate(error)) throw new ConflictException('You already accepted another offer on this listing.');
+      throw error;
+    }
     if (!accepted) throw new ConflictException('This offer is no longer pending.');
 
     // Rule 8: the Deal service creates the deal. If it fails, the offer goes back to pending.
@@ -147,7 +164,7 @@ export class OffersService {
       });
       if (deal.status >= 400) throw new HttpException({ statusCode: 502, message: 'The Deal service could not create the deal.' }, 502);
     } catch (error) {
-      await this.model.updateOne({ _id: id }, { status: 'pending' }).exec();
+      await this.model.updateOne({ _id: id, status: 'accepted' }, { status: 'pending' }).exec();
       throw error;
     }
 
@@ -181,7 +198,7 @@ export class OffersService {
     if (owner !== userId) {
       throw new ForbiddenException(who === 'seller' ? 'Only the seller can respond to this offer.' : 'Only the buyer can withdraw this offer.');
     }
-    const changed = await this.model.findOneAndUpdate({ _id: id, status: 'pending' }, { status }, { new: true }).exec();
+    const changed = await this.model.findOneAndUpdate({ _id: id, status: 'pending' }, { status }, { returnDocument: 'after' }).exec();
     if (!changed) throw new ConflictException('This offer is no longer pending.');
 
     await this.balance('refund', offer.buyerId, 'Stake returned: ' + offer.listingTitle);
@@ -193,8 +210,14 @@ export class OffersService {
 
   // Called by the signed webhook when the Deal service reports a completed deal (rule 9).
   async markCompleted(id: string) {
-    const doc = await this.model.findByIdAndUpdate(id, { status: 'completed' }, { new: true }).exec();
-    if (!doc) throw new NotFoundException('Offer not found.');
+    // Only an accepted offer can become completed. A repeated webhook gives the same answer.
+    const doc = isValidObjectId(id)
+      ? await this.model.findOneAndUpdate({ _id: id, status: { $in: ['accepted', 'completed'] } }, { status: 'completed' }, { returnDocument: 'after' }).exec()
+      : null;
+    if (!doc) {
+      await this.find(id);
+      throw new ConflictException('Only an accepted offer can be completed.');
+    }
 
     // The item is sold, so every other pending offer on it can never be accepted. Close them and
     // give the credits back, so nobody's credit stays stuck on a sold item.

@@ -58,18 +58,42 @@ export default function ChattingPanel({ conversationId, offerId, listingId, curr
   }, []);
 
   // First load: pick the conversation that matches the link (/chatting?offerId=...) when there is one.
+  // The Offers service opens the conversation just after the accept, so a link opened at that very
+  // moment may not find it yet: then it looks once more a moment later.
   useEffect(() => {
-    loadConversations().then((list) => {
-      if (activeRef.current === "") {
-        const match = list.find((c) => (offerId !== "" && c.offerId === offerId) || (listingId !== "" && c.listingId === listingId));
-        if (match) {
-          setActiveId(match.id);
-        } else if (list.length > 0 && offerId === "" && listingId === "") {
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const pick = (list: Conversation[], canRetry: boolean) => {
+      if (activeRef.current !== "") {
+        return;
+      }
+      const match = list.find((c) => (offerId !== "" && c.offerId === offerId) || (listingId !== "" && c.listingId === listingId));
+      if (match) {
+        setActiveId(match.id);
+      } else if (offerId === "" && listingId === "") {
+        if (list.length > 0) {
           setActiveId(list[0].id);
         }
+      } else if (canRetry) {
+        retry = setTimeout(() => loadConversations().then((again) => pick(again, false)), 1500);
       }
-    });
+    };
+    loadConversations().then((list) => pick(list, true));
+    return () => clearTimeout(retry);
   }, [loadConversations, offerId, listingId]);
+
+  const loadMessages = useCallback((id: string) => {
+    if (id === "") {
+      return;
+    }
+    request<ChatMessage[]>("chatting", "/conversations/" + id + "/messages")
+      .then((list) => {
+        // Only show them if the user is still on that conversation.
+        if (activeRef.current === id) {
+          setMessages(list);
+        }
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the messages."));
+  }, []);
 
   // One WebSocket for the whole screen. The token is checked by the service when it connects.
   useEffect(() => {
@@ -80,7 +104,16 @@ export default function ChattingPanel({ conversationId, offerId, listingId, curr
     }
     const socket = io(url, { auth: { token: token }, transports: ["websocket"] });
     socketRef.current = socket;
-    socket.on("connect", () => setConnected(true));
+    let connectedBefore = false;
+    socket.on("connect", () => {
+      setConnected(true);
+      // After a dropped connection, fetch what was sent while this screen was offline.
+      if (connectedBefore) {
+        loadMessages(activeRef.current);
+        loadConversations();
+      }
+      connectedBefore = true;
+    });
     socket.on("disconnect", () => setConnected(false));
     socket.on("message:new", (message: ChatMessage) => {
       if (message.conversationId === activeRef.current) {
@@ -92,18 +125,13 @@ export default function ChattingPanel({ conversationId, offerId, listingId, curr
       socket.close();
       socketRef.current = null;
     };
-  }, [loadConversations]);
+  }, [loadConversations, loadMessages]);
 
   // Old messages of the open conversation.
   useEffect(() => {
     setMessages([]);
-    if (activeId === "") {
-      return;
-    }
-    request<ChatMessage[]>("chatting", "/conversations/" + activeId + "/messages")
-      .then(setMessages)
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the messages."));
-  }, [activeId]);
+    loadMessages(activeId);
+  }, [activeId, loadMessages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -118,12 +146,21 @@ export default function ChattingPanel({ conversationId, offerId, listingId, curr
     setError("");
     const socket = socketRef.current;
     if (socket && socket.connected) {
-      socket.emit("message:send", { conversationId: activeId, text: clean }, (answer: { ok: boolean; message?: string }) => {
+      try {
+        const answer: { ok: boolean; message?: string } = await socket.timeout(5000).emitWithAck("message:send", { conversationId: activeId, text: clean });
         if (!answer.ok) {
           setError(answer.message || "Could not send the message.");
+          setText(clean); // keep what the user wrote, so they can try again
         }
-      });
-      return;
+        return;
+      } catch {
+        // No answer in time. It may still have been saved, so it is not sent again:
+        // the list is reloaded and the text is kept for the user to decide.
+        setError("The chat did not answer. Check the messages and try again.");
+        setText(clean);
+        loadMessages(activeId);
+        return;
+      }
     }
     // No live connection: send over normal HTTP instead.
     try {
@@ -132,6 +169,7 @@ export default function ChattingPanel({ conversationId, offerId, listingId, curr
       loadConversations();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the message.");
+      setText(clean);
     }
   }
 

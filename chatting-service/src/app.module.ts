@@ -12,7 +12,7 @@ import { ChatModule } from './chat/chat.module';
       useFactory: (config: ConfigService) => ({
         uri: config.get<string>('MONGODB_URI'),
         // Own database for this service, even if the connection string names none.
-        dbName: 'bidz-chatting',
+        dbName: config.get<string>('MONGODB_DB') ?? 'bidz-chatting',
       }),
     }),
     AuthModule,
